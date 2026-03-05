@@ -19,15 +19,30 @@ import (
 	"github.com/carapace-sh/carapace/pkg/uid"
 )
 
+// ActionDescriptor holds inspectable metadata about how an Action was created.
+// This enables spec generators and other tools to understand the action type
+// without invoking it.
+type ActionDescriptor struct {
+	Type    string   // "exec", "values", "callback", or "" if unknown
+	Command []string // for exec type: the command and arguments
+	Values  []string // for values type: the static completion values
+}
+
 // Action indicates how to complete a flag or positional argument.
 type Action struct {
-	meta      common.Meta
-	rawValues common.RawValues
-	callback  CompletionCallback
+	meta       common.Meta
+	rawValues  common.RawValues
+	callback   CompletionCallback
+	descriptor ActionDescriptor
 }
 
 // ActionMap maps Actions to an identifier.
 type ActionMap map[string]Action
+
+// Descriptor returns metadata describing how the Action was created.
+func (a Action) Descriptor() ActionDescriptor {
+	return a.descriptor
+}
 
 // CompletionCallback is executed during completion of associated flag or positional argument.
 type CompletionCallback func(c Context) Action

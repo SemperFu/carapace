@@ -37,7 +37,7 @@ func ActionCallback(callback CompletionCallback) Action {
 //	})
 func ActionExecCommand(name string, arg ...string) func(f func(output []byte) Action) Action {
 	return func(f func(output []byte) Action) Action {
-		return ActionExecCommandE(name, arg...)(func(output []byte, err error) Action {
+		a := ActionExecCommandE(name, arg...)(func(output []byte, err error) Action {
 			if err != nil {
 				if exitErr, ok := err.(*exec.ExitError); ok {
 					if firstLine := strings.SplitN(string(exitErr.Stderr), "\n", 2)[0]; strings.TrimSpace(firstLine) != "" {
@@ -48,6 +48,11 @@ func ActionExecCommand(name string, arg ...string) func(f func(output []byte) Ac
 			}
 			return f(output)
 		})
+		a.descriptor = ActionDescriptor{
+			Type:    "exec",
+			Command: append([]string{name}, arg...),
+		}
+		return a
 	}
 }
 
@@ -64,7 +69,7 @@ func ActionExecCommand(name string, arg ...string) func(f func(output []byte) Ac
 //	})
 func ActionExecCommandE(name string, arg ...string) func(f func(output []byte, err error) Action) Action {
 	return func(f func(output []byte, err error) Action) Action {
-		return ActionCallback(func(c Context) Action {
+		a := ActionCallback(func(c Context) Action {
 			var stdout, stderr bytes.Buffer
 			cmd := c.Command(name, arg...)
 			cmd.Stdout = &stdout
@@ -77,6 +82,11 @@ func ActionExecCommandE(name string, arg ...string) func(f func(output []byte, e
 			}
 			return f(stdout.Bytes(), nil)
 		})
+		a.descriptor = ActionDescriptor{
+			Type:    "exec",
+			Command: append([]string{name}, arg...),
+		}
+		return a
 	}
 }
 
@@ -179,7 +189,7 @@ func ActionFiles(suffix ...string) Action {
 
 // ActionValues completes arbitrary keywords (values).
 func ActionValues(values ...string) Action {
-	return ActionCallback(func(c Context) Action {
+	a := ActionCallback(func(c Context) Action {
 		vals := make([]common.RawValue, 0, len(values))
 		for _, val := range values {
 			if val != "" {
@@ -188,11 +198,16 @@ func ActionValues(values ...string) Action {
 		}
 		return Action{rawValues: vals}
 	})
+	a.descriptor = ActionDescriptor{
+		Type:   "values",
+		Values: values,
+	}
+	return a
 }
 
 // ActionStyledValues is like ActionValues but also accepts a style.
 func ActionStyledValues(values ...string) Action {
-	return ActionCallback(func(c Context) Action {
+	a := ActionCallback(func(c Context) Action {
 		if length := len(values); length%2 != 0 {
 			return ActionMessage("invalid amount of arguments [ActionStyledValues]: %v", length)
 		}
@@ -203,11 +218,20 @@ func ActionStyledValues(values ...string) Action {
 		}
 		return Action{rawValues: vals}
 	})
+	keys := make([]string, 0, len(values)/2)
+	for i := 0; i < len(values)-1; i += 2 {
+		keys = append(keys, values[i])
+	}
+	a.descriptor = ActionDescriptor{
+		Type:   "values",
+		Values: keys,
+	}
+	return a
 }
 
 // ActionValuesDescribed completes arbitrary key (values) with an additional description (value, description pairs).
 func ActionValuesDescribed(values ...string) Action {
-	return ActionCallback(func(c Context) Action {
+	a := ActionCallback(func(c Context) Action {
 		if length := len(values); length%2 != 0 {
 			return ActionMessage("invalid amount of arguments [ActionValuesDescribed]: %v", length)
 		}
@@ -218,11 +242,20 @@ func ActionValuesDescribed(values ...string) Action {
 		}
 		return Action{rawValues: vals}
 	})
+	keys := make([]string, 0, len(values)/2)
+	for i := 0; i < len(values)-1; i += 2 {
+		keys = append(keys, values[i])
+	}
+	a.descriptor = ActionDescriptor{
+		Type:   "values",
+		Values: keys,
+	}
+	return a
 }
 
 // ActionStyledValuesDescribed is like ActionValues but also accepts a style.
 func ActionStyledValuesDescribed(values ...string) Action {
-	return ActionCallback(func(c Context) Action {
+	a := ActionCallback(func(c Context) Action {
 		if length := len(values); length%3 != 0 {
 			return ActionMessage("invalid amount of arguments [ActionStyledValuesDescribed]: %v", length)
 		}
@@ -233,6 +266,15 @@ func ActionStyledValuesDescribed(values ...string) Action {
 		}
 		return Action{rawValues: vals}
 	})
+	keys := make([]string, 0, len(values)/3)
+	for i := 0; i < len(values)-2; i += 3 {
+		keys = append(keys, values[i])
+	}
+	a.descriptor = ActionDescriptor{
+		Type:   "values",
+		Values: keys,
+	}
+	return a
 }
 
 // ActionMessage displays a help messages in places where no completions can be generated.
