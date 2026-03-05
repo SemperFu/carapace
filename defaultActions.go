@@ -37,7 +37,7 @@ func ActionCallback(callback CompletionCallback) Action {
 //	})
 func ActionExecCommand(name string, arg ...string) func(f func(output []byte) Action) Action {
 	return func(f func(output []byte) Action) Action {
-		return ActionExecCommandE(name, arg...)(func(output []byte, err error) Action {
+		a := ActionExecCommandE(name, arg...)(func(output []byte, err error) Action {
 			if err != nil {
 				if exitErr, ok := err.(*exec.ExitError); ok {
 					if firstLine := strings.SplitN(string(exitErr.Stderr), "\n", 2)[0]; strings.TrimSpace(firstLine) != "" {
@@ -48,6 +48,11 @@ func ActionExecCommand(name string, arg ...string) func(f func(output []byte) Ac
 			}
 			return f(output)
 		})
+		a.descriptor = ActionDescriptor{
+			Type:    "exec",
+			Command: append([]string{name}, arg...),
+		}
+		return a
 	}
 }
 
@@ -64,7 +69,7 @@ func ActionExecCommand(name string, arg ...string) func(f func(output []byte) Ac
 //	})
 func ActionExecCommandE(name string, arg ...string) func(f func(output []byte, err error) Action) Action {
 	return func(f func(output []byte, err error) Action) Action {
-		return ActionCallback(func(c Context) Action {
+		a := ActionCallback(func(c Context) Action {
 			var stdout, stderr bytes.Buffer
 			cmd := c.Command(name, arg...)
 			cmd.Stdout = &stdout
@@ -77,6 +82,11 @@ func ActionExecCommandE(name string, arg ...string) func(f func(output []byte, e
 			}
 			return f(stdout.Bytes(), nil)
 		})
+		a.descriptor = ActionDescriptor{
+			Type:    "exec",
+			Command: append([]string{name}, arg...),
+		}
+		return a
 	}
 }
 
