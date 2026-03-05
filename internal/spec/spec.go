@@ -2,6 +2,8 @@
 package spec
 
 import (
+	"strings"
+
 	"github.com/carapace-sh/carapace/internal/pflagfork"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -26,7 +28,7 @@ func command(cmd *cobra.Command) Command {
 		Commands:        make([]Command, 0),
 	}
 
-	// TODO mutually exclusive flags
+	c.ExclusiveFlags = exclusiveFlags(cmd)
 
 	cmd.LocalFlags().VisitAll(func(flag *pflag.Flag) {
 		if cmd.PersistentFlags().Lookup(flag.Name) != nil {
@@ -51,4 +53,23 @@ func command(cmd *cobra.Command) Command {
 	}
 
 	return c
+}
+
+// exclusiveFlags extracts mutually exclusive flag groups from cobra annotations.
+func exclusiveFlags(cmd *cobra.Command) [][]string {
+	seen := make(map[string]bool)
+	var groups [][]string
+
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+		if annotations, ok := flag.Annotations["cobra_annotation_mutually_exclusive"]; ok {
+			for _, group := range annotations {
+				if !seen[group] {
+					seen[group] = true
+					groups = append(groups, strings.Fields(group))
+				}
+			}
+		}
+	})
+
+	return groups
 }
